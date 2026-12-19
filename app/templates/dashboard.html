@@ -1,0 +1,33 @@
+{% extends "base.html" %} {% block content %}
+<h1 class="tracking-tight">Dashboard</h1>
+<p>{{ settings.get('restaurant_name', 'Gaia Masala & Burger') }}</p>
+{% if error %}
+<section role="alert">
+  <h2>Database unavailable</h2>
+  <p>{{ error }}</p>
+  <p>Check your configuration and run worksheet initialization.</p>
+</section>
+{% else %}
+<section>
+  <h2>Workspace</h2>
+  <dl>
+    <dt>Database</dt>
+    <dd>
+      {{ 'Development memory' if config.database_backend == 'memory' else
+      'Google Sheets' }}
+    </dd>
+    <dt>Inventory count schedule</dt>
+    <dd>{{ settings.get('inventory_count_schedule', 'Unspecified') }}</dd>
+    <dt>Timezone</dt>
+    <dd>{{ settings.get('timezone', config.timezone) }}</dd>
+  </dl>
+</section>
+<section>
+  <h2>Inventory counts</h2>
+  <p>
+    {{ 'No completed physical count yet.' if not
+    data.Count_Sessions|selectattr('status','equalto','Completed')|list else
+    'Historical count records are present.' }}
+  </p>
+</section>
+{% endif %}<a href="/docs">Open API documentation ↗</a>{% endblock %}

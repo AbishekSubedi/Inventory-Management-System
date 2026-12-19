@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block content %}
+<h1>Purchases</h1><section><h2>Enter an invoice</h2>
+<form id="invoice"><div class="fields"><label>Supplier<select required name="supplier_id"><option value="">Select supplier…</option>{% for r in data.Suppliers if active(r) %}<option value="{{ r.supplier_id }}">{{ r.supplier_name }}</option>{% endfor %}</select></label>
+<label>Invoice number<input name="invoice_number" required></label><label>Purchase date<input type="date" name="purchase_date" value="{{ today }}" required></label></div>
+<datalist id="items">{% for r in data.Items if active(r) %}<option value="{{ r.item_name }}" data-id="{{ r.item_id }}" data-unit="{{ lookup.Units[r.unit_id].abbreviation }}"></option>{% endfor %}</datalist>
+<datalist id="units">{% for r in data.Units if active(r) %}<option value="{{ r.unit_name }}"></option>{% endfor %}</datalist>
+<template id="line"><fieldset><legend>Invoice line</legend><div class="fields"><label>Inventory item<input name="name" list="items" required></label>
+<label>Quantity purchased<input type="number" step="any" min="0.000001" name="purchase_quantity" required></label><label>Purchase unit<input list="units" name="purchase_unit" required></label>
+<label>Base units per purchase unit<input name="conversion_factor" type="number" step="any" min="0.000001" required></label>
+<label>Line cost ({{ settings.currency }})<input type="number" step=".01" min="0" name="total_cost" required></label>
+<label>Notes<input name="notes"></label></div><output></output> <button type="button" class="remove">Remove line</button></fieldset></template>
+<div id="lines"></div><button type="button" id="add">Add line</button> <button>Save invoice</button></form><p id="message" role="status"></p></section>
+<section><h2>Purchase history</h2><form method="get"><div class="fields">
+{% for name,label,t,c in [('supplier','Supplier','Suppliers','supplier_name'),('item','Item','Items','item_name'),('category','Category','Categories','category_name')] %}
+<label>{{ label }}<select name="{{ name }}"><option value="">All</option>{% for id,r in lookup[t].items() %}<option value="{{ id }}" {% if q.get(name)==id %}selected{% endif %}>{{ r[c] }}</option>{% endfor %}</select></label>{% endfor %}
+<label>From<input type="date" name="start" value="{{ q.get('start','') }}"></label><label>Through<input type="date" name="end" value="{{ q.get('end','') }}"></label><label>Invoice number<input name="invoice" value="{{ q.get('invoice','') }}"></label></div><button>Apply filters</button> <a href="/purchases">Clear filters</a></form>
+<p>Total spending · <strong>{{ settings.currency }} {{ '%.2f'|format(total) }}</strong></p><div class="scroll"><table><thead><tr>{% for h in ['Date','Invoice','Supplier','Item','Purchased','Base quantity','Cost per base unit','Line cost','Notes'] %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>
+{% for r in rows %}{% set item=lookup.Items[r.item_id] %}<tr><td>{{ r.purchase_date }}</td><td>{{ r.invoice_number }}</td><td>{{ lookup.Suppliers[r.supplier_id].supplier_name }}</td><td>{{ item.item_name }}</td><td>{{ r.purchase_quantity }} {{ r.purchase_unit }}</td><td>{{ r.base_quantity }} {{ lookup.Units[item.unit_id].abbreviation }}</td><td>{{ r.base_unit_cost }}</td><td>{{ r.total_cost }}</td><td>{{ r.notes }}</td></tr>{% else %}<tr><td colspan="9">No purchases match this period and selection.</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}

@@ -1,0 +1,130 @@
+import json
+from datetime import datetime, timezone
+from decimal import Decimal
+from uuid import uuid4
+
+from app.schemas.database import HEADERS
+
+
+class Invalid(ValueError):
+    pass
+
+
+def timestamp():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def active(row):
+    return row.get("active", "").lower() == "true"
+
+
+def record(data, table, key):
+    column = HEADERS[table][0]
+    for row in data[table]:
+        if row[column] == key:
+            return row
+    raise Invalid(f"Record missing from {table}.")
+
+
+def available(data, table, key):
+    row = record(data, table, key)
+    if not active(row):
+        raise Invalid(f"Choose an active record from {table}.")
+    return row
+
+
+def areas(data):
+    return json.loads(record(data, "Settings", "storage_areas")["setting_value"])
+
+
+def save_catalog(repo, table, model, key=None):
+    with repo.lock:
+        data = repo.read("Items", "Categories", "Suppliers", "Units", "Settings")
+        key_field, label = HEADERS[table][:2]
+        old = record(data, table, key) if key else {}
+        fields = model.model_dump(mode="json")
+        def normalized(value):
+            return " ".join(value.casefold().split())
+        for row in data[table]:
+            if row[key_field] != key and normalized(row[label]) == normalized(fields[label]):
+                raise Invalid("That name already exists. Check archived records as well.")
+        if old and not active(old):
+            raise Invalid("Archived records are read-only.")
+        if table == "Items":
+            for field, source in [("category_id", "Categories"), ("unit_id", "Units"),
+                                  ("preferred_supplier_id", "Suppliers")]:
+                if fields[field] != old.get(field):
+                    available(data, source, fields[field])
+            if old and fields["unit_id"] != old["unit_id"]:
+                raise Invalid("Base units are permanent. Create a new item for a different unit.")
+            if fields["storage_area"] != old.get("storage_area") and fields["storage_area"] not in areas(data):
+                raise Invalid("Choose a configured storage area.")
+            now = timestamp()
+            fields.update(created_at=old.get("created_at", now), updated_at=now,
+                          latest_unit_cost=old.get("latest_unit_cost", ""))
+        row = {**fields, key_field: key or str(uuid4()), "active": "TRUE"}
+        repo.save({table: [row]})
+        return row
+
+
+def archive(repo, table, key):
+    with repo.lock:
+        row = record(repo.read(table), table, key)
+        row["active"] = "FALSE"
+        if table == "Items":
+            row["updated_at"] = timestamp()
+        repo.save({table: [row]})
+
+
+def purchase(repo, invoice):
+    with repo.lock:
+        data = repo.read("Items", "Suppliers", "Units", "Purchases")
+        prior = [r for r in data["Purchases"] if r["purchase_id"].startswith(f"{invoice.submission_id}/")]
+        rows = []
+        changed = {}
+        now = timestamp()
+        newest = {}
+        for r in data["Purchases"]:
+            newest[r["item_id"]] = max(newest.get(r["item_id"], ""), r["purchase_date"])
+        if not prior:
+            available(data, "Suppliers", invoice.supplier_id)
+        for index, line in enumerate(invoice.lines):
+            base = line.purchase_quantity * line.conversion_factor
+            cost = line.total_cost / base
+            row = {**line.model_dump(mode="json"), "purchase_id": f"{invoice.submission_id}/{index}",
+                   "invoice_number": invoice.invoice_number, "supplier_id": invoice.supplier_id,
+                   "purchase_date": invoice.purchase_date.isoformat(), "base_quantity": str(base),
+                   "base_unit_cost": str(cost), "created_at": now}
+            rows.append(row)
+            if prior:
+                continue
+            item = available(data, "Items", line.item_id)
+            unit = record(data, "Units", item["unit_id"])
+            if line.purchase_unit.casefold() in {unit[k].casefold() for k in ("unit_name", "abbreviation")} and line.conversion_factor != 1:
+                raise Invalid("Use a conversion factor of 1 when buying in the item's base unit.")
+            if row["purchase_date"] >= newest.get(line.item_id, ""):
+                changed[line.item_id] = {**item, "latest_unit_cost": str(cost), "updated_at": now}
+        if prior:
+            def signature(records):
+                return {r["purchase_id"]: {k: v for k, v in r.items() if k != "created_at"} for r in records}
+            if signature(prior) != signature(rows):
+                raise Invalid("This submission was already used for a different invoice.")
+            return {"saved_lines": len(rows)}
+        repo.save({"Purchases": rows, "Items": list(changed.values())})
+        return {"saved_lines": len(rows)}
+
+
+def inventory_rows(data):
+    latest = max((s for s in data["Count_Sessions"] if s["status"] == "Completed"),
+                 key=lambda s: (s["count_date"], s["completed_at"]), default=None)
+    counts = {r["item_id"]: r["counted_quantity"] for r in data["Count_Items"]
+              if latest and r["session_id"] == latest["session_id"]}
+    result = []
+    for item in data["Items"]:
+        qty = counts.get(item["item_id"], "")
+        status = "Not counted"
+        if qty != "":
+            difference = Decimal(qty) - Decimal(item["par_level"])
+            status = "Below par" if difference < 0 else "Above par" if difference > 0 else "At par"
+        result.append({**item, "quantity": qty, "status": status})
+    return result, latest
