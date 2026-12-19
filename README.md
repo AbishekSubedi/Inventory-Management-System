@@ -1,6 +1,6 @@
 # Gaia Inventory
 
-Local restaurant inventory management for Gaia Masala & Burger in Longmont, Colorado. The local application supports category, unit, supplier and item maintenance, multi-line purchase entry and purchase history. Physical counting, waste, reorder recommendations and reporting are scheduled for later phases.
+Local restaurant inventory management for Gaia Masala & Burger in Longmont, Colorado. The local application supports category, unit, supplier and item maintenance, multi-line purchase entry and purchase history. Physical counts, waste tracking and reorder recommendations are available. Reporting is scheduled for Phase 4.
 
 ## Local setup
 
@@ -37,13 +37,23 @@ Open [the workspace](http://127.0.0.1:8000), [API docs](http://127.0.0.1:8000/do
 ## Try the catalog and invoice workflow
 
 1. Open Settings to manage categories or units. Open Suppliers to add a vendor and contact details.
-2. In Inventory, add an item with a category, base unit, preferred supplier, storage area and par level. Search, sort, filter or edit the list. Archiving hides a record from new selections and retains history.
-3. In Purchases, choose a supplier and invoice date. Select the item by name. For an item measured in pounds, enter 2 cases, 40 base units per case and a line cost of 160. Add more lines if needed and save the invoice. History should show 80 lb and 2 per lb.
+2. In Inventory, add an item with a category, base unit, preferred supplier, storage area and optional par level. Search, sort, filter or edit the list. Archiving hides a record from new selections and retains history.
+3. In Purchases, choose a supplier and invoice date. Choose the item from the dropdown and enter 2 cases at 80 per case. Add more lines if needed and save the invoice. History shows a line cost of 160. If the item is tracked in pounds, its delivered weight and price per pound remain unknown.
 4. Filter history by invoice, date, supplier, item or category. Supplier spending links open filtered history. A backdated invoice contributes to spending and keeps the newer purchase price in Inventory.
 
 The base unit of an existing item is permanent. Each purchase line stores its own conversion and price. For purchases on the same date, the most recently entered line determines current cost. On a retry, the form reuses its submission key. A fresh form creates a new submission, and invoice numbers may repeat. Review history before re-entering an invoice after closing or refreshing the page. Quantity and stock status come from the latest completed physical count when present.
 
 The shared navigation uses the supplied Gaia logo. The local brand stylesheet applies pale green to navigation, charcoal to text, leaf green to actions and tomato red to headings. No external image or font service is required.
+
+## Physical counts, waste and reordering
+
+Start Inventory Counts after closing. Select the business date and enter the counter’s name. Each session includes the items active when it starts. Enter quantities in the displayed base units by storage area. Use Save draft before leaving, then reopen the session from Count history. Save and review shows missing entries and the valuation. Enter zero for an empty shelf. Completing a session locks its quantities and costs in one repository save.
+
+Count and waste valuations use the most recent convertible purchase price on or before the selected business date, including purchases on that date. An unpriced positive quantity is shown as unknown and excluded from the known-value subtotal. A zero quantity contributes zero value. Historical quantities and cost snapshots remain fixed. Names, units and storage labels on history pages come from the catalog.
+
+In Waste Tracker, select the item, enter the quantity in its base unit, reason and operator. Filter history by date to see known loss amounts and unpriced entries grouped by item, category and reason. Recorded waste leaves completed counts intact.
+
+Reorder List uses the latest completed physical count. Only active items with a known par level and a below-par quantity appear. The suggested quantity is the difference from par, and its estimated price uses the current valid unit cost. Download the supplier-grouped list as CSV or print it from the browser.
 
 ## Google Sheets setup
 

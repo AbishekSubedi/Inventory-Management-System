@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{ (path or 'dashboard')|title }} · {{ config.app_name }}</title>
     <link rel="stylesheet" href="/static/css/layout.css" />
-  <link rel="stylesheet" href="/static/css/forms.css"><script defer src="/static/js/catalog.js"></script></head>
+  <link rel="stylesheet" href="/static/css/forms.css"><script defer src="/static/js/catalog.js"></script><script defer src="/static/js/operations.js"></script></head>
   <body>
     <aside>
       <img class="brand-logo" src="/static/images/gaia-logo.png" alt="Gaia Masala &amp; Burger"><strong>{{ config.app_name }}</strong>
       <nav aria-label="Main navigation">
-        {% set links = {'Dashboard':'/', 'Inventory':'/inventory','Purchases':'/purchases','Suppliers':'/suppliers','Settings':'/categories'} %}
-        {% for label in nav %}{% if label in links %}<a href="{{ links[label] }}" {% if request.url.path == links[label] or (label=='Settings' and path=='units') %}aria-current="page"{% endif %}>{{ label }}</a>{% else %}<span aria-disabled="true">{{ label }}</span>{% endif %}{% endfor %}
+        {% set links = {'Dashboard':'/', 'Inventory':'/inventory','Purchases':'/purchases','Suppliers':'/suppliers','Settings':'/categories','Inventory Counts':'/counts','Waste Tracker':'/waste','Reorder List':'/reorder'} %}
+        {% for label in nav %}{% if label in links %}<a href="{{ links[label] }}" {% if request.url.path == links[label] or (path == 'counts' and label == 'Inventory Counts') or (label=='Settings' and path=='units') %}aria-current="page"{% endif %}>{{ label }}</a>{% else %}<span aria-disabled="true">{{ label }}</span>{% endif %}{% endfor %}
       </nav>
     </aside>
     <main>

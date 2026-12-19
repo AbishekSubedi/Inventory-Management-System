@@ -10,13 +10,13 @@
 {% for f in fields %}<label>{{ labels.get(f,f|replace('_',' ')|title) }}
 {% if f in refs %}{% set t,label=refs[f] %}<select required name="{{ f }}"><option value="">Select…</option>{% for id,r in lookup[t].items() %}<option value="{{ id }}" {% if not active(r) %}disabled{% endif %}>{{ r[label] }}{{ ' (archived)' if not active(r) }}</option>{% endfor %}</select>
 {% elif f=='storage_area' %}<select name="{{ f }}" required>{% for a in areas %}<option>{{ a }}</option>{% endfor %}</select>
-{% else %}<input name="{{ f }}" {% if f=='par_level' %}type="number" min="0" step="any"{% elif f=='email' %}type="email"{% endif %} {% if f.endswith('_name') and f!='contact_name' or f in ['par_level','abbreviation'] %}required{% endif %}>{% endif %}</label>{% endfor %}
+{% else %}<input name="{{ f }}" {% if f=='par_level' %}placeholder="Optional" type="number" min="0" step="any"{% elif f=='email' %}type="email"{% endif %} {% if f.endswith('_name') and f!='contact_name' or f=='abbreviation' %}required{% endif %}>{% endif %}</label>{% endfor %}
 </div><button>Save</button> <button type="reset">Clear</button></form></section>
 <section><h2>{{ table }}</h2><div class="fields"><label>Search by name<input id="search" type="search"></label>
 <label>Records<select data-filter="active"><option value="TRUE">Active</option><option value="FALSE">Archived</option><option value="">All</option></select></label>
 {% if path=='inventory' %}{% for field in ['category_id','preferred_supplier_id','storage_area','status'] %}<label>{{ labels.get(field,field|replace('_',' ')|title) }}<select data-filter="{{ field }}"><option value="">All</option>
 {% if field in refs %}{% set t,l=refs[field] %}{% for id,r in lookup[t].items() %}<option value="{{ id }}">{{ r[l] }}</option>{% endfor %}
-{% else %}{% for v in (areas if field=='storage_area' else ['Not counted','Above par','At par','Below par']) %}<option>{{ v }}</option>{% endfor %}{% endif %}</select></label>{% endfor %}{% endif %}</div>
+{% else %}{% for v in (areas if field=='storage_area' else ['Not counted','Par not set','Above par','At par','Below par']) %}<option>{{ v }}</option>{% endfor %}{% endif %}</select></label>{% endfor %}{% endif %}</div>
 <div class="scroll"><table id="records"><thead><tr>{% set columns=fields+(['quantity','latest_unit_cost','status'] if path=='inventory' else []) %}
 {% for f in columns %}<th><button type="button" class="sort">{{ labels.get(f, 'Last counted' if f=='quantity' else f|replace('_',' ')|title) }}</button></th>{% endfor %}{% if path=='suppliers' %}<th>Purchase spending</th>{% endif %}<th>Actions</th></tr></thead><tbody>
 {% for r in rows %}<tr data-row="{{ r|tojson|forceescape }}" data-key="{{ r[key] }}">

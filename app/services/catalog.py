@@ -1,6 +1,6 @@
 import json
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from uuid import uuid4
 
 from app.schemas.database import HEADERS
@@ -59,6 +59,8 @@ def save_catalog(repo, table, model, key=None):
                 raise Invalid("Base units are permanent. Create a new item for a different unit.")
             if fields["storage_area"] != old.get("storage_area") and fields["storage_area"] not in areas(data):
                 raise Invalid("Choose a configured storage area.")
+            if fields["par_level"] is None:
+                fields["par_level"] = ""
             now = timestamp()
             fields.update(created_at=old.get("created_at", now), updated_at=now,
                           latest_unit_cost=old.get("latest_unit_cost", ""))
@@ -85,24 +87,37 @@ def purchase(repo, invoice):
         now = timestamp()
         newest = {}
         for r in data["Purchases"]:
+            if not r["base_unit_cost"]:
+                continue
             newest[r["item_id"]] = max(newest.get(r["item_id"], ""), r["purchase_date"])
         if not prior:
             available(data, "Suppliers", invoice.supplier_id)
         for index, line in enumerate(invoice.lines):
-            base = line.purchase_quantity * line.conversion_factor
-            cost = line.total_cost / base
-            row = {**line.model_dump(mode="json"), "purchase_id": f"{invoice.submission_id}/{index}",
+            item = record(data, "Items", line.item_id)
+            unit = record(data, "Units", item["unit_id"])
+            same_unit = line.purchase_unit.casefold() in {unit[k].casefold() for k in ("unit_name", "abbreviation")}
+            base = line.received_quantity
+            if line.conversion_factor is not None:
+                base = line.purchase_quantity * line.conversion_factor
+            elif base is None and same_unit:
+                base = line.purchase_quantity
+            factor = line.conversion_factor or (base / line.purchase_quantity if base is not None else None)
+            total = line.total_cost
+            if line.unit_price is not None:
+                total = (line.unit_price * line.purchase_quantity).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
+            cost = total / base if base is not None else None
+            row = {**line.model_dump(mode="json", exclude={"unit_price", "received_quantity"}),
+                   "conversion_factor": str(factor) if factor is not None else "", "total_cost": str(total), "purchase_id": f"{invoice.submission_id}/{index}",
                    "invoice_number": invoice.invoice_number, "supplier_id": invoice.supplier_id,
-                   "purchase_date": invoice.purchase_date.isoformat(), "base_quantity": str(base),
-                   "base_unit_cost": str(cost), "created_at": now}
+                   "purchase_date": invoice.purchase_date.isoformat(), "base_quantity": str(base) if base is not None else "",
+                   "base_unit_cost": str(cost) if cost is not None else "", "created_at": now}
             rows.append(row)
             if prior:
                 continue
             item = available(data, "Items", line.item_id)
-            unit = record(data, "Units", item["unit_id"])
-            if line.purchase_unit.casefold() in {unit[k].casefold() for k in ("unit_name", "abbreviation")} and line.conversion_factor != 1:
+            if same_unit and base != line.purchase_quantity:
                 raise Invalid("Use a conversion factor of 1 when buying in the item's base unit.")
-            if row["purchase_date"] >= newest.get(line.item_id, ""):
+            if cost is not None and row["purchase_date"] >= newest.get(line.item_id, ""):
                 changed[line.item_id] = {**item, "latest_unit_cost": str(cost), "updated_at": now}
         if prior:
             def signature(records):
@@ -123,7 +138,9 @@ def inventory_rows(data):
     for item in data["Items"]:
         qty = counts.get(item["item_id"], "")
         status = "Not counted"
-        if qty != "":
+        if qty != "" and item["par_level"] == "":
+            status = "Par not set"
+        elif qty != "":
             difference = Decimal(qty) - Decimal(item["par_level"])
             status = "Below par" if difference < 0 else "Above par" if difference > 0 else "At par"
         result.append({**item, "quantity": qty, "status": status})

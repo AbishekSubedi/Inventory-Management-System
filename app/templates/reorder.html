@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}<h1>Reorder list</h1>
+{% if latest %}<p>Based on the physical count of <strong>{{ latest.count_date }}</strong>. Subsequent deliveries and consumption may change what you need.</p>{% else %}<p>Complete a physical count to generate recommendations.</p>{% endif %}
+<p class="print-hide"><a href="/reorder.csv">Download CSV</a> <button type="button" id="print-list">Print list</button></p>
+{% for supplier, group in rows|groupby('supplier') %}<section><h2>{{ supplier }}</h2><div class="scroll"><table>
+<tr>{% for h in ['Item','Last counted','Par level','Suggested quantity','Unit','Estimated cost'] %}<th>{{ h }}</th>{% endfor %}</tr>
+{% for r in group %}<tr><td>{{ r.item }}</td><td>{{ r.counted }}</td><td>{{ r.par }}</td><td>{{ r.suggested }}</td><td>{{ r.unit }}</td><td>{{ settings.currency ~ ' ' ~ r.estimated_cost if r.estimated_cost else 'Unknown' }}</td></tr>{% endfor %}</table></div></section>
+{% else %}{% if latest %}<p>No counted active items with a configured par level were below par.</p>{% endif %}{% endfor %}{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block content %}<h1>Waste tracker</h1>
+<section><h2>Record waste</h2><form data-operation="waste"><div class="fields">
+<label>Date<input name="waste_date" type="date" required value="{{ today }}"></label>
+<label>Inventory item<select name="item_id" required><option value="">Choose an item…</option>{% for r in items.values()|sort(attribute='item_name') if active(r) %}<option value="{{ r.item_id }}">{{ r.item_name }} ({{ units[r.unit_id] }})</option>{% endfor %}</select></label>
+<label>Quantity in item's base unit<input type="number" name="quantity" min="0" step="any" required></label>
+<label>Reason<select name="reason" required><option value="">Choose a reason…</option>{% for reason in reasons %}<option>{{ reason.value }}</option>{% endfor %}</select></label>
+<label>Recorded by<input name="recorded_by" required></label><label>Notes<input name="notes"></label></div>
+<button>Record waste</button></form><p id="op-status" role="status"></p></section>
+<section><h2>Waste history</h2><form method="get"><div class="fields"><label>From<input type="date" name="start" value="{{ start or '' }}"></label><label>Through<input type="date" name="end" value="{{ end or '' }}"></label></div><button>Apply dates</button> <a href="/waste">Clear</a></form>
+<div class="scroll"><table><tr>{% for h in ['Date','Item','Quantity','Unit cost','Estimated loss','Reason','Recorded by','Notes'] %}<th>{{ h }}</th>{% endfor %}</tr>
+{% for r in rows %}{% set item=items[r.item_id] %}<tr><td>{{ r.waste_date }}</td><td>{{ item.item_name }}</td><td>{{ r.quantity }} {{ units[item.unit_id] }}</td><td>{{ r.unit_cost_snapshot or 'Unknown' }}</td><td>{{ r.estimated_loss or 'Unknown' }}</td><td>{{ r.reason }}</td><td>{{ r.recorded_by }}</td><td>{{ r.notes }}</td></tr>{% else %}<tr><td colspan="8">No waste recorded for this period.</td></tr>{% endfor %}</table></div></section>
+{% if rows %}{% for dimension,group in groups.items() %}<section><h2>Waste cost by {{ dimension|lower }}</h2>{% for name,summary in group|dictsort %}<p>{{ name }} · {{ settings.currency }} {{ '%.2f'|format(summary.known) }}{% if summary.unknown %} known, {{ summary.unknown }} unpriced{% endif %}</p>{% endfor %}</section>{% endfor %}{% endif %}{% endblock %}

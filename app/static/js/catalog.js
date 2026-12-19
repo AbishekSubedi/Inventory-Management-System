@@ -32,6 +32,7 @@ if (editor) {
     event.preventDefault();
     const key = editor.dataset.key;
     const values = Object.fromEntries(Array.from(editor.elements).filter(e=>e.name).map(e=>[e.name,e.value]));
+    if (values.par_level === "") values.par_level = null;
     save(key ? path+"/"+key : path, key ? "PUT":"POST", values, "Record saved.", event.submitter);
   };
   const records = all("tr[data-row]");
@@ -76,8 +77,6 @@ if (editor) {
 const invoice = one("#invoice");
 if (invoice) {
   const key = crypto.randomUUID();
-  const options = all("#items option");
-  const match = field => options.find(o=>o.value === field.value);
   function addLine() {
     const line = one("#line").content.firstElementChild.cloneNode(true);
     one(".remove",line).onclick = () => {
@@ -85,13 +84,13 @@ if (invoice) {
     };
     line.oninput = () => {
       const get = name => one('[name="'+name+'"]',line);
-      const item = match(get("name"));
-      get("name").setCustomValidity(item ? "" : "Select an inventory item from the list.");
-      const quantity = Number(get("purchase_quantity").value) * Number(get("conversion_factor").value);
-      const cost = get("total_cost").value;
-      one("output",line).value = item ? "Base unit: " + item.dataset.unit +
-        (quantity > 0 && cost !== "" ? " · " + quantity.toLocaleString() + " units · " +
-          (Number(cost)/quantity).toLocaleString(undefined,{maximumFractionDigits:6}) + " per unit" : "") : "";
+      const unit = get("purchase_unit").value.trim();
+      const quantity = get("purchase_quantity").value;
+      const price = get("unit_price").value;
+      one(".price-label",line).textContent = "Price per " + (unit || "purchase unit") + " (" + invoice.dataset.currency + ")";
+      one("output",line).value = quantity && price
+        ? "Line cost: " + invoice.dataset.currency + " " + (Number(quantity)*Number(price)).toLocaleString(undefined,
+            {minimumFractionDigits:2, maximumFractionDigits:2}) : "";
     };
     one("#lines").append(line);
   }
@@ -102,9 +101,7 @@ if (invoice) {
     const payload = {submission_id:key, lines:[]};
     for (const name of ["supplier_id","invoice_number","purchase_date"]) payload[name] = invoice.elements[name].value;
     for (const line of all("#lines fieldset")) {
-      const row = Object.fromEntries(all("input",line).map(el=>[el.name,el.value]));
-      row.item_id = match(one("[name=name]",line)).dataset.id;
-      delete row.name;
+      const row = Object.fromEntries(all("input,select",line).map(el=>[el.name,el.value]));
       payload.lines.push(row);
     }
     save("/api/purchases","POST",payload,"Invoice saved.",event.submitter);

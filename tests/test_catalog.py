@@ -87,3 +87,46 @@ def test_invalid_purchase(client,change):
     invoice["lines"][0].update(change)
     assert client.post("/api/purchases",json=invoice).status_code == 422
     assert not rows(client,"Purchases")
+
+
+def test_unknown_par_is_distinct_from_zero(client):
+    from app.services.catalog import inventory_rows
+
+    payload = item_data(client)
+    del payload["par_level"]
+    item = client.post("/api/inventory", json=payload).json()
+    assert item["par_level"] == ""
+    data = {"Items": [item], "Count_Sessions": [{"session_id": "s", "status": "Completed",
+            "count_date": "2026-12-01", "completed_at": "2026-12-01"}],
+            "Count_Items": [{"item_id": item["item_id"], "session_id": "s", "counted_quantity": "0"}]}
+    assert inventory_rows(data)[0][0]["status"] == "Par not set"
+    item["par_level"] = "0"
+    assert inventory_rows(data)[0][0]["status"] == "At par"
+
+
+def test_variable_case_purchase(client):
+    invoice = invoice_data(client)
+    line = invoice["lines"][0]
+    del line["conversion_factor"], line["total_cost"]
+    line.update(purchase_quantity="3", received_quantity="101", unit_price="12.345")
+    for _ in range(2):
+        assert client.post("/api/purchases", json=invoice).is_success
+    row, = rows(client, "Purchases")
+    assert row["base_quantity"] == "101"
+    assert row["total_cost"] == "37.04"
+    assert Decimal(row["base_unit_cost"]) == Decimal("37.04") / 101
+    assert "USD 37.04" in client.get("/purchases").text
+
+
+@pytest.mark.parametrize("unit,base,cost", [("Case", "", ""), ("lb", "2", "30.00")])
+def test_invoice_without_receiving_measurements(client, unit, base, cost):
+    invoice = invoice_data(client)
+    line = invoice["lines"][0]
+    del line["conversion_factor"], line["total_cost"]
+    line.update(purchase_unit=unit, unit_price="30")
+    page = client.get("/purchases").text
+    assert '<select name="item_id" required>' in page and "Basmati rice" in page
+    assert 'name="received_quantity"' not in page
+    assert client.post("/api/purchases", json=invoice).is_success
+    row, = rows(client, "Purchases")
+    assert (row["total_cost"], row["base_quantity"], row["base_unit_cost"]) == ("60.00", base, cost)

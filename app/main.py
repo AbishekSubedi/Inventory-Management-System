@@ -10,6 +10,7 @@ from app.routers.dashboard import router
 
 
 from app.routers.catalog import router as catalog_router
+from app.routers.operations import router as operations_router
 from app.services.catalog import Invalid
 
 
@@ -22,6 +23,7 @@ def create_app(config: Config):
     application.include_router(router)
 
     application.include_router(catalog_router)
+    application.include_router(operations_router)
 
     @application.exception_handler(Invalid)
     async def invalid_input(request: Request, exc: Invalid):

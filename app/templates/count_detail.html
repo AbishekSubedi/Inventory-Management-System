@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block content %}
+<p><a href="/counts">All counts</a></p><h1>{{ 'Review count' if review and session.status=='Draft' else 'Physical inventory count' }}</h1>
+<p>{{ session.count_date }} · {{ session.counted_by }} · {{ session.status }}</p>{% if session.notes %}<p>{{ session.notes }}</p>{% endif %}
+{% set editing=session.status=='Draft' and not review %}
+{% if previous %}<p>Previous quantities are from {{ previous.count_date }}.</p>{% endif %}
+<form data-operation="{{ 'draft' if editing else 'complete' }}" data-key="{{ session.session_id }}">
+{% for area, records in lines|sort(attribute='name')|groupby('area') %}<section><h2>{{ area }}</h2>
+{% for r in records %}<div class="count-row"><label>{{ r.name }} ({{ r.unit }})
+{% if editing %}<input type="number" min="0" step="any" inputmode="decimal" name="{{ r.item_id }}" value="{{ r.counted_quantity }}" placeholder="Uncounted">{% else %}<strong>{{ r.counted_quantity or 'Uncounted' }}</strong>{% endif %}</label>
+<small>Previous · {{ previous_qty.get(r.item_id,'—') }} {{ r.unit }}</small>
+{% if not editing %}<small>Unit cost · {{ r.unit_cost_snapshot or 'Unknown' }} · Value · {{ r.inventory_value or 'Unknown' }} {{ settings.currency }}</small>{% endif %}</div>{% endfor %}</section>{% endfor %}
+{% if editing %}<button value="save">Save draft</button> <button value="review">Save and review</button>
+{% else %}<section><h2>{{ 'Known-value subtotal' if unknown else 'Inventory value' }}</h2><strong>{{ settings.currency }} {{ '%.2f'|format(subtotal) }}</strong>
+{% if unknown %}<p>{{ unknown }} item(s) without a valuation.</p>{% endif %}</section>
+{% if session.status=='Draft' %}<a href="/counts/{{ session.session_id }}">Return to entry</a>
+<button {% if missing %}disabled{% endif %}>Complete count</button>{% if missing %}<p>{{ missing }} item(s) still need a quantity.</p>{% endif %}{% endif %}{% endif %}
+<p role="status" id="op-status"></p></form>{% endblock %}

@@ -26,3 +26,6 @@ fieldset { border:1px solid #cbd1bd;border-radius:8px;margin:14px 0;padding:12px
 .stock.at-par { color:#835800 }
 #message:not(:empty) { padding:12px;background:#e6ecd3;border-radius:8px }
 @media(max-width:700px){.brand-logo{display:inline-block;width:44px;height:44px;vertical-align:middle;margin:0 10px 0 0}}
+.count-row { display:grid; gap:4px; padding:12px 0; border-bottom:1px solid #ddd }
+.count-row input { max-width:16rem; min-height:44px }
+@media print { aside,.print-hide { display:none } body,main { display:block; background:white; padding:0 } section { break-inside:avoid } .scroll { overflow:visible } }

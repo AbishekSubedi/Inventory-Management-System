@@ -61,6 +61,8 @@ def page(request: Request, repo=Depends(repository)):
                 (not q.get("category") or lookup["Items"][r["item_id"]]["category_id"] == q["category"]) and
                 q.get("invoice", "").casefold() in r["invoice_number"].casefold() and
                 q.get("start", "") <= r["purchase_date"] <= (q.get("end") or "9999")]
+        for row in rows:
+            row["effective_unit_price"] = format(Decimal(row["total_cost"]) / Decimal(row["purchase_quantity"]), ".4f").rstrip("0").rstrip(".") or "0"
         ctx.update(rows=sorted(rows, key=lambda r: (r["purchase_date"], r["created_at"]), reverse=True),
                    total=sum(Decimal(r["total_cost"]) for r in rows), q=q,
                    today=datetime.now(ZoneInfo(settings["timezone"])).date())
