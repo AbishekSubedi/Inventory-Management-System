@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<h1>{{ 'Database unavailable' if status == 503 else 'Check your entry' if status == 422 else 'Page unavailable' }}</h1>
+<section role="alert"><p>{{ message }}</p>
+{% if status == 422 %}<p>Use your browser’s Back button to adjust the selection.</p>{% endif %}
+<a href="/">Return to dashboard</a></section>{% endblock %}

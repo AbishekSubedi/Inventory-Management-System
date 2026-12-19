@@ -8,6 +8,7 @@ from app.dependencies import repository
 from app.routers.dashboard import NAV, templates
 from app.schemas.catalog import Category, Invoice, Item, Supplier, Unit
 from app.schemas.database import HEADERS
+from app.schemas.filters import date_range
 from app.services.catalog import active, archive, areas, inventory_rows, purchase, save_catalog
 
 router = APIRouter()
@@ -55,12 +56,14 @@ def page(request: Request, repo=Depends(repository)):
                settings=settings, path=path, active=active, areas=areas(data))
     if path == "purchases":
         q = request.query_params
+        start, end = date_range(q.get("start", ""), q.get("end", ""))
         rows = [r for r in data["Purchases"] if
                 (not q.get("supplier") or r["supplier_id"] == q["supplier"]) and
                 (not q.get("item") or r["item_id"] == q["item"]) and
                 (not q.get("category") or lookup["Items"][r["item_id"]]["category_id"] == q["category"]) and
                 q.get("invoice", "").casefold() in r["invoice_number"].casefold() and
-                q.get("start", "") <= r["purchase_date"] <= (q.get("end") or "9999")]
+                (not start or start.isoformat() <= r["purchase_date"]) and
+                (not end or r["purchase_date"] <= end.isoformat())]
         for row in rows:
             row["effective_unit_price"] = format(Decimal(row["total_cost"]) / Decimal(row["purchase_quantity"]), ".4f").rstrip("0").rstrip(".") or "0"
         ctx.update(rows=sorted(rows, key=lambda r: (r["purchase_date"], r["created_at"]), reverse=True),

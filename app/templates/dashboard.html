@@ -1,33 +1,13 @@
-{% extends "base.html" %} {% block content %}
-<h1 class="tracking-tight">Dashboard</h1>
-<p>{{ settings.get('restaurant_name', 'Gaia Masala & Burger') }}</p>
-{% if error %}
-<section role="alert">
-  <h2>Database unavailable</h2>
-  <p>{{ error }}</p>
-  <p>Check your configuration and run worksheet initialization.</p>
-</section>
-{% else %}
-<section>
-  <h2>Workspace</h2>
-  <dl>
-    <dt>Database</dt>
-    <dd>
-      {{ 'Development memory' if config.database_backend == 'memory' else
-      'Google Sheets' }}
-    </dd>
-    <dt>Inventory count schedule</dt>
-    <dd>{{ settings.get('inventory_count_schedule', 'Unspecified') }}</dd>
-    <dt>Timezone</dt>
-    <dd>{{ settings.get('timezone', config.timezone) }}</dd>
-  </dl>
-</section>
-<section>
-  <h2>Inventory counts</h2>
-  <p>
-    {{ 'No completed physical count yet.' if not
-    data.Count_Sessions|selectattr('status','equalto','Completed')|list else
-    'Historical count records are present.' }}
-  </p>
-</section>
-{% endif %}<a href="/docs">Open API documentation ↗</a>{% endblock %}
+{% extends "base.html" %}{% block content %}
+<h1>Dashboard</h1><p>{{ settings.get('restaurant_name','Gaia Masala & Burger') }} · {{ today }}</p>
+{% if error %}<section role="alert"><h2>Database unavailable</h2><p>{{ error }}</p></section>{% else %}
+{% macro money(value) %}{{ settings.currency ~ ' ' ~ ('%.2f'|format(value)) if value is not none else 'Unavailable' }}{% endmacro %}
+<div class="metric-grid">
+{% for label,value,period in [('Active inventory items',active_count,today),('Latest counted value',money(value),latest.count_date if latest else 'No completed physical count yet.'),('Items below par',low|length if latest else '—',latest.count_date if latest else 'Awaiting count'),('Latest completed count',latest.count_date if latest else '—',(days|string ~ ' days since count') if latest else 'Awaiting count'),('Purchases this week',money(week_spend),week ~ ' – ' ~ today),('Purchases this month',money(month_spend),month ~ ' – ' ~ today),('Waste cost this month',money(waste),month ~ ' – ' ~ today)] %}
+<section><h2>{{ label }}</h2><strong>{{ value }}</strong><small>{{ period }}</small></section>{% endfor %}</div>
+{% for title,series,type in [('Purchase spending · last 14 days',trend,'line'),('Purchases by supplier · month to date',suppliers,'bar'),('Inventory value by category · ' ~ (latest.count_date if latest else 'Awaiting count'),categories,'bar')] %}
+<section><h2>{{ title }}</h2>{% if series %}<div class="chart-frame"><canvas data-chart="{{ type }}" aria-label="{{ title }}" role="img"></canvas></div><details><summary>View amounts</summary><table>{% for label,value in series.items() %}<tr><th>{{ label }}</th><td>{{ money(value) }}</td></tr>{% endfor %}</table></details>
+<script type="application/json" class="chart-series">[{% for label,value in series.items() %}[{{ label|tojson }},{{ value if value is not none else 'null' }}]{{ ',' if not loop.last }}{% endfor %}]</script>{% else %}<p>No records for this period.</p>{% endif %}</section>{% endfor %}
+<section><h2>Below par · {{ latest.count_date if latest else 'Awaiting count' }}</h2>{% if low %}<table><tr><th>Item</th><th>Counted</th><th>Par</th><th>Unit</th></tr>{% for row in low %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</table><a href="/reorder">View reorder list</a>{% else %}<p>No below-par items to display.</p>{% endif %}</section>
+<section><h2>Recent activity</h2>{% for _,day,kind,label in activity %}<p>{{ day }} · {{ kind }} · {{ label }}</p>{% else %}<p>No recorded activity.</p>{% endfor %}</section>
+<script defer src="/static/vendor/chart.umd.js"></script><script defer src="/static/js/dashboard.js"></script>{% endif %}{% endblock %}

@@ -10,7 +10,7 @@
     <aside>
       <img class="brand-logo" src="/static/images/gaia-logo.png" alt="Gaia Masala &amp; Burger"><strong>{{ config.app_name }}</strong>
       <nav aria-label="Main navigation">
-        {% set links = {'Dashboard':'/', 'Inventory':'/inventory','Purchases':'/purchases','Suppliers':'/suppliers','Settings':'/categories','Inventory Counts':'/counts','Waste Tracker':'/waste','Reorder List':'/reorder'} %}
+        {% set links = {'Dashboard':'/', 'Inventory':'/inventory','Purchases':'/purchases','Suppliers':'/suppliers','Settings':'/categories','Inventory Counts':'/counts','Waste Tracker':'/waste','Reorder List':'/reorder','Reports':'/reports'} %}
         {% for label in nav %}{% if label in links %}<a href="{{ links[label] }}" {% if request.url.path == links[label] or (path == 'counts' and label == 'Inventory Counts') or (label=='Settings' and path=='units') %}aria-current="page"{% endif %}>{{ label }}</a>{% else %}<span aria-disabled="true">{{ label }}</span>{% endif %}{% endfor %}
       </nav>
     </aside>

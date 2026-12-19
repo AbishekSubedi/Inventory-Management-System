@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block content %}
+<h1>Reports</h1>
+<form method="get"><div class="fields">
+<label>Report<select name="report">{% for k,definition in reports.items() %}<option value="{{ k }}" {% if report==k %}selected{% endif %}>{{ definition[0] }}</option>{% endfor %}</select></label>
+<label>From<input type="date" required name="start" value="{{ start }}"></label><label>Through<input type="date" required name="end" value="{{ end }}"></label>
+<label>Price history item<select name="item"><option value="">All items</option>{% for name in names %}<option {% if item==name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></div><button>Run report</button></form>
+<section><h2>{{ reports[report][0] }}</h2><p>{{ start }} through {{ end }} · {{ settings.currency }} · <a href="/reports/{{ report }}.csv?start={{ start }}&amp;end={{ end }}&amp;item={{ item|urlencode }}">Download CSV</a></p>
+{% if report in ['depletion','cogs'] %}<p>Uses the first and last completed closing counts in the range. Transactions after the opening date through the ending date are included.</p>{% endif %}
+{% if report=='cogs' %}<p>Operational estimate using purchase-price snapshots. Beginning value + purchases − ending value. Recorded waste is already included. Other and custom categories appear under Unclassified.</p>{% elif report=='depletion' %}<p>Actual depletion includes waste and other losses. Depletion excluding recorded waste can include unrecorded losses.</p>{% endif %}
+{% if report in ['spending','waste'] %}<p><strong>Total · {{ settings.currency ~ ' ' ~ ('%.2f'|format(total)) if total is not none else 'Incomplete — unknown loss amounts' }}</strong></p>{% endif %}
+{% for session,value in valuations %}<p><a href="/counts/{{ session.session_id }}">{{ session.count_date }} · {{ session.counted_by }}</a> · {{ settings.currency ~ ' ' ~ ('%.2f'|format(value)) if value is not none else 'Incomplete valuation' }}</p>{% endfor %}
+<div class="scroll"><table><thead><tr>{% for label in reports[report][1] %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in rows %}<tr>{% for value in row %}<td>{{ value if value is not none else '—' }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ reports[report][1]|length }}">{{ 'Select a range containing completed counts on two different dates.' if report in ['cogs','depletion'] else 'No records in this selection.' }}</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}

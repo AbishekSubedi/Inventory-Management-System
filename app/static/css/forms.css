@@ -29,3 +29,9 @@ fieldset { border:1px solid #cbd1bd;border-radius:8px;margin:14px 0;padding:12px
 .count-row { display:grid; gap:4px; padding:12px 0; border-bottom:1px solid #ddd }
 .count-row input { max-width:16rem; min-height:44px }
 @media print { aside,.print-hide { display:none } body,main { display:block; background:white; padding:0 } section { break-inside:avoid } .scroll { overflow:visible } }
+.metric-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px }
+.metric-grid section { margin:0;padding:16px }
+.metric-grid h2 { font-size:1rem }
+.metric-grid strong,.metric-grid small { display:block;margin-top:6px }
+.metric-grid strong { font-size:1.35rem }
+.chart-frame { position:relative;height:230px;margin:14px 0 }

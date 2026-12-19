@@ -1,3 +1,6 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.templating import Jinja2Templates
 
@@ -5,6 +8,7 @@ from app.config import ROOT
 from app.dependencies import repository
 from app.repositories.base import Repository, StorageError
 from app.schemas.database import HEADERS
+from app.services.reporting import Ledger
 
 router = APIRouter()
 templates = Jinja2Templates(directory=ROOT / "app/templates")
@@ -26,7 +30,9 @@ def dashboard(request: Request, repo: Repository = Depends(repository)):
     except StorageError as exc:
         data, error = {}, str(exc)
     settings = {r["setting_key"]: r["setting_value"] for r in data.get("Settings", [])}
+    config = request.app.state.config
+    stats = {} if error else Ledger(data).dashboard(datetime.now(ZoneInfo(settings.get("timezone", config.timezone))).date())
     return templates.TemplateResponse(request=request, name="dashboard.html", context={
         "config": request.app.state.config, "settings": settings, "data": data, "nav": NAV,
-        "error": error,
+        "error": error, **stats,
     }, status_code=503 if error else 200)

@@ -1,5 +1,5 @@
 import csv
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 from io import StringIO
 from zoneinfo import ZoneInfo
@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from app.dependencies import repository
 from app.routers.dashboard import NAV, templates
+from app.schemas.filters import date_range
 from app.schemas.operations import CountDraft, Reason, StartCount, WasteEntry
 from app.services.catalog import Invalid, active, record
 from app.services.operations import amount, prices_on, reorder, start, update_count, waste
@@ -80,13 +81,7 @@ def detail(request: Request, key: str, review: bool = False, repo=Depends(reposi
 
 @router.get("/waste", include_in_schema=False)
 def waste_page(request: Request, start: str = "", end: str = "", repo=Depends(repository)):
-    try:
-        start = date.fromisoformat(start) if start else None
-        end = date.fromisoformat(end) if end else None
-    except ValueError as exc:
-        raise Invalid("Select valid dates for the waste history.") from exc
-    if start and end and start > end:
-        raise Invalid("The end date must follow the start date.")
+    start, end = date_range(start, end)
     data = repo.read("Settings", "Items", "Categories", "Units", "Waste")
     items = {r["item_id"]: r for r in data["Items"]}
     units = {r["unit_id"]: r["abbreviation"] for r in data["Units"]}
