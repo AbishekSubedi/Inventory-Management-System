@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import signed_client
 
 from app.config import Config
 from app.main import create_app
@@ -9,7 +9,7 @@ from app.main import create_app
 
 @pytest.fixture
 def shop():
-    client = TestClient(create_app(Config()), base_url="http://localhost")
+    client = signed_client(create_app(Config()))
     repo = client.app.state.repository
     refs = repo.read("Suppliers","Categories","Units")
     item = dict(item_name="Rice", category_id=refs["Categories"][0]["category_id"],

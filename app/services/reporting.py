@@ -4,6 +4,7 @@ from datetime import timedelta
 from decimal import Decimal
 from uuid import NAMESPACE_URL, uuid5
 
+from app.services.balances import effective, adjusted, money
 from app.services.catalog import active
 
 D = Decimal
@@ -37,7 +38,7 @@ def known_sum(values):
 
 class Ledger:
     def __init__(self, data):
-        self.data = data
+        self.data = effective(data)
         self.items = {r["item_id"]: r for r in data["Items"]}
         self.categories = {r["category_id"]: r["category_name"] for r in data["Categories"]}
         self.units = {r["unit_id"]: r["abbreviation"] for r in data["Units"]}
@@ -54,7 +55,7 @@ class Ledger:
             for key, row in self.counts[s["session_id"]].items():
                 i = self.items[key]
                 result["valuation"].append((s["count_date"], s["counted_by"], i["item_name"],
-                    self.categories[i["category_id"]], number(row["counted_quantity"]), self.units[i["unit_id"]],
+                    self.categories[i["category_id"]], number(row["counted_quantity"]), row.get("unit_snapshot") or self.units[i["unit_id"]],
                     number(row["unit_cost_snapshot"]), number(row["inventory_value"])))
         prior = {}
         purchases = sorted(self.data["Purchases"], key=lambda r:(r["purchase_date"],r["created_at"]))
@@ -66,14 +67,14 @@ class Ledger:
                 supplier = self.suppliers[r["supplier_id"]]
                 result["spending"].append((day,supplier,r["invoice_number"],i["item_name"],D(r["total_cost"])))
                 delta = cost-prior[key] if cost is not None and key in prior else None
-                result["prices"].append((day,i["item_name"],supplier,r["invoice_number"],self.units[i["unit_id"]],cost,delta))
+                result["prices"].append((day,i["item_name"],supplier,r["invoice_number"],r.get("unit_snapshot") or self.units[i["unit_id"]],cost,delta))
             if cost is not None:
                 prior[key] = cost
         for r in self.data["Waste"]:
             if start <= r["waste_date"] <= end:
                 i = self.items[r["item_id"]]
                 result["waste"].append((r["waste_date"],i["item_name"],self.categories[i["category_id"]],
-                    r["reason"],D(r["quantity"]),self.units[i["unit_id"]],number(r["unit_cost_snapshot"]),number(r["estimated_loss"])))
+                    r["reason"],D(r["quantity"]),r.get("unit_snapshot") or self.units[i["unit_id"]],number(r["unit_cost_snapshot"]),number(r["estimated_loss"])))
         # Of multiple counts on one business date only the last can represent closing stock.
         closing = list({s["count_date"]: s for s in sessions}.values())
         if len(closing) >= 2:
@@ -124,7 +125,15 @@ class Ledger:
         week = (today-timedelta(days=today.weekday())).isoformat()
         month = today.replace(day=1).isoformat()
         latest = next((s for s in reversed(self.sessions) if s["count_date"] <= day),None)
-        counts = self.counts[latest["session_id"]] if latest else {}
+        counts = {}
+        if latest:
+            for key, source in self.counts[latest["session_id"]].items():
+                qty = adjusted(self.data, latest, key, source["counted_quantity"], day)
+                row = dict(source, counted_quantity=qty)
+                if qty != source["counted_quantity"]:
+                    cost = source["unit_cost_snapshot"]
+                    row["inventory_value"] = money(D(qty) * D(cost)) if cost else ("0.00" if not D(qty) else "")
+                counts[key] = row
         trend = {(today-timedelta(days=n)).isoformat(): D(0) for n in reversed(range(14))}
         suppliers, categories = defaultdict(Decimal), defaultdict(list)
         week_spend = month_spend = D(0)

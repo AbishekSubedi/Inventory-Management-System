@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Audit Logs</h1>
+<p>Activity at {{ actor.location }} · {{ zone }} · Direct spreadsheet edits may bypass this log.</p>
+<section><form method="get"><div class="fields">
+<label>From<input type="date" name="start" value="{{ q.get('start','') }}"></label>
+<label>Through<input type="date" name="end" value="{{ q.get('end','') }}"></label>
+<label>User<select name="user"><option value="">All users</option>
+{% for key,name in names.items() %}<option value="{{ key }}" {% if q.get('user')==key %}selected{% endif %}>{{ name }} · {{ key[:8] }}</option>{% endfor %}</select></label>
+{% for field,param,label in [('role','role','Role'),('action','action','Action'),('entity_type','entity','Entity type')] %}
+<label>{{ label }}<select name="{{ param }}"><option value="">All</option>
+{% for value in choices[field] %}<option value="{{ value }}" {% if value==q.get(param) %}selected{% endif %}>{{ value|replace('_',' ')|title }}</option>{% endfor %}
+</select></label>{% endfor %}</div>
+<button>Apply filters</button> <a href="/audit">Clear</a></form></section>
+<section><h2>{{ rows|length }} {{ "event" if rows|length == 1 else "events" }}</h2>
+{% for r in rows %}<details style="padding:12px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere">
+<summary>{{ r.local }} · {{ names.get(r.user_id,r.username or 'Unknown user') }} · {{ r.description }}</summary>
+<p>{{ r.username }} · {{ r.role|replace('_',' ') }} · {{ r.entity_type }} · {{ r.entity_id }}</p>
+{% for label,value in [('Before',r.previous_values),('After',r.new_values)] %}{% if value and value!='{}' %}<p><strong>{{ label }}</strong> {{ value }}</p>{% endif %}{% endfor %}
+<small>Request {{ r.request_id }} · Event {{ r.audit_id }}</small></details>
+{% else %}<p>No events match these filters.</p>{% endfor %}</section>
+{% endblock %}

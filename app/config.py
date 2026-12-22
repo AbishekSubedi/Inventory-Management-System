@@ -4,7 +4,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -17,6 +17,7 @@ class Config(BaseModel):
     google_sheets_id: str = ""
     google_service_account_file: str = ""
     timezone: str = "America/Denver"
+    session_hours: int = Field(default=12, ge=1, le=720)
     currency: str = "USD"
 
     @model_validator(mode="after")

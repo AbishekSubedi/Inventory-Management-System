@@ -29,3 +29,9 @@ def validate(changes: Tables):
             if not key.strip() or key in keys:
                 raise ValueError(f"Missing or duplicate key in {table}")
             keys.add(key)
+
+
+def ensure_append_only(table, rows, existing):
+    if table in ("Audit_Log", "Inventory_Adjustments", "Purchases", "Waste"):
+        if any(row[HEADERS[table][0]] in existing for row in rows):
+            raise StorageError(f"Existing {table} entries cannot be changed.")

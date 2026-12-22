@@ -6,12 +6,16 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from app.dependencies import repository
-from app.routers.dashboard import templates, NAV
-from app.schemas.database import HEADERS
+from app.services.balances import read_view
+from app.dependencies import repository, require_permission
+from app.routers.dashboard import templates, NAV, named_counts
+from app.schemas.database import INVENTORY_TABLES
 from app.services.reporting import Ledger, REPORTS, known_sum
 
-router = APIRouter()
+router = APIRouter(dependencies=[
+    Depends(require_permission("reports.operational.view")),
+    Depends(require_permission("reports.financial.view")),
+])
 
 
 def select(data, config, start, end):
@@ -36,7 +40,7 @@ def reports(request: Request, report: str="valuation", start: date | None=None,
             end: date | None=None, item: str="", repo=Depends(repository)):
     if report not in REPORTS:
         raise HTTPException(404,"Unknown report.")
-    data = repo.read(*HEADERS)
+    data = named_counts(read_view(repo, *INVENTORY_TABLES), request)
     config = request.app.state.config
     result,start,end,settings = select(data,config,start,end)
     rows = select_rows(result,report,item)
@@ -55,12 +59,12 @@ def reports(request: Request, report: str="valuation", start: date | None=None,
         names=sorted({r["item_name"] for r in data["Items"]})))
 
 
-@router.get("/reports/{report}.csv")
+@router.get("/reports/{report}.csv", dependencies=[Depends(require_permission("reports.export"))])
 def export(request: Request, report: str, start: date | None=None, end: date | None=None,
            item: str="", repo=Depends(repository)):
     if report not in REPORTS:
         raise HTTPException(404,"Unknown report.")
-    data = repo.read(*HEADERS)
+    data = named_counts(read_view(repo, *INVENTORY_TABLES), request)
     result,start,end,settings = select(data,request.app.state.config,start,end)
     output = StringIO()
     writer = csv.writer(output)

@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block content %}
 <h1>Inventory counts</h1><section><h2>Start a physical count</h2><form data-operation="start"><div class="fields">
 <label>Count date<input name="count_date" type="date" value="{{ today }}" required></label>
-<label>Counted by<input name="counted_by" required></label><label>Notes<input name="notes"></label></div>
+<p>Counted by {{ request.state.user.full_name }}</p><label>Notes<input name="notes"></label></div>
 <button>Start count</button></form><p role="status" id="op-status"></p></section>
 <section><h2>Count history</h2>{% for s in sessions %}<p><a href="/counts/{{ s.session_id }}">{{ s.count_date }} · {{ s.counted_by }}</a> · {{ s.status }}</p>{% else %}<p>No count sessions yet.</p>{% endfor %}</section>{% endblock %}

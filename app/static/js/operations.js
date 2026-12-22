@@ -29,7 +29,7 @@ if (operationForm) {
     buttons.forEach(b => b.disabled = true);
     operationStatus.textContent = "Saving…";
     try {
-      const response = await fetch(url, {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      const response = await fetch(url, {method, headers:{"Content-Type":"application/json", "X-CSRF-Token":document.querySelector('meta[name="csrf-token"]').content}, body:JSON.stringify(body)});
       const result = await response.json();
       if (!response.ok) throw new Error(Array.isArray(result.detail) ? result.detail.map(e=>e.msg).join(". ") : result.detail);
       sessionStorage.operationNotice = {start:"Count started.",draft:"Draft saved.",complete:"Count completed.",waste:"Waste recorded."}[action];

@@ -1,7 +1,7 @@
 from threading import RLock
 
 from app.integrations.google_sheets import call, connect
-from app.repositories.base import StorageError, validate
+from app.repositories.base import StorageError, ensure_append_only, validate
 from app.schemas.database import HEADERS
 
 
@@ -33,7 +33,7 @@ class SheetsRepository:
             for number, cells in enumerate(values[1:], 2):
                 if not any(str(v) for v in cells):
                     continue
-                if len(cells) > len(columns) or not cells[0] or str(cells[0]) in indexed:
+                if len(cells) > len(columns) or not str(cells[0]).strip() or str(cells[0]) in indexed:
                     raise StorageError(f"Invalid record in {table} row {number}.")
                 row = dict(zip(columns, map(str, cells + [""] * (len(columns) - len(cells)))))
                 indexed[row[columns[0]]] = (number, row)
@@ -55,6 +55,7 @@ class SheetsRepository:
             for table, rows in changes.items():
                 columns = HEADERS[table]
                 indexed = current[table]
+                ensure_append_only(table, rows, indexed)
                 last = max((pos for pos, _ in indexed.values()), default=1)
                 for row in rows:
                     existing = indexed.get(row[columns[0]])
@@ -70,9 +71,11 @@ class SheetsRepository:
             if not updates:
                 return
             try:
-                call(lambda: self.book.values_batch_update({
+                result = call(lambda: self.book.values_batch_update({
                     "valueInputOption": "RAW", "data": updates
                 }), retry=False)
+                if isinstance(result, dict) and result.get("totalUpdatedRows") != len(updates):
+                    raise StorageError("Sheets returned an incomplete write acknowledgement.")
             except StorageError:
                 observed = self._load(changes)
                 if not all(observed[t].get(r[HEADERS[t][0]], (None, None))[1] == r

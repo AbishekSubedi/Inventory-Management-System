@@ -5,7 +5,7 @@ from io import StringIO
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import signed_client
 
 from app.config import Config
 from app.main import create_app
@@ -16,7 +16,7 @@ from app.schemas.database import HEADERS
 @pytest.fixture
 def kitchen():
     app = create_app(Config())
-    client = TestClient(app, base_url="http://localhost")
+    client = signed_client(app)
     repo = app.state.repository
     data = repo.read("Categories","Units","Suppliers")
     supplier = data["Suppliers"][0]["supplier_id"]

@@ -31,5 +31,8 @@ def connect(config):
             scopes=["https://www.googleapis.com/auth/spreadsheets"],
         )
         client.set_timeout(15)
-        return client.open_by_key(config.google_sheets_id)
+        book = client.open_by_key(config.google_sheets_id)
+        if "longmont master file" in book.title.casefold():
+            raise StorageError("Use a separate inventory database. Master file access refused.")
+        return book
     return call(open_book)

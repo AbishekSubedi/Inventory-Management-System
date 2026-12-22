@@ -1,5 +1,6 @@
 """Ordered worksheet columns. The first column is always the permanent key."""
 import json
+from datetime import UTC, datetime
 from uuid import uuid5, NAMESPACE_URL
 
 from app.config import Config
@@ -17,8 +18,30 @@ HEADERS = {name: columns.split() for name, columns in {
 }.items()}
 
 
+ORIGINAL_HEADERS = {name: list(cols) for name, cols in HEADERS.items()}
+INVENTORY_TABLES = tuple(HEADERS)
+for table in ("Purchases", "Count_Sessions", "Count_Items", "Waste"):
+    HEADERS[table].extend(["location_id", "created_by", "updated_by", "updated_at"])
+    if table != "Count_Sessions":
+        HEADERS[table].append("unit_snapshot")
+HEADERS["Count_Items"].append("created_at")
+HEADERS["Count_Sessions"].append("completed_by")
+LOCATION = "LOC-001"
+HEADERS.update({name: fields.split() for name, fields in {
+    "Users": "user_id username full_name email password_hash role location_id is_active must_change_password created_at updated_at created_by last_login",
+    "Locations": "location_id location_name timezone is_active created_at",
+    "Sessions": "session_id user_id session_token_hash created_at expires_at last_activity_at revoked_at",
+    "Correction_Requests": "request_id requested_at requested_by location_id entity_type entity_id requested_changes reason status reviewed_by reviewed_at resolution_notes",
+    "Inventory_Adjustments": "adjustment_id adjustment_date location_id item_id adjustment_quantity unit reason created_by created_at reference_id",
+    "Audit_Log": "audit_id timestamp user_id username role location_id action entity_type entity_id previous_values new_values description request_id",
+}.items()})
+
+
 def defaults(config: Config):
     data = {table: [] for table in HEADERS}
+    data["Locations"] = [dict(location_id=LOCATION, location_name="Gaia Longmont",
+                              timezone="America/Denver", is_active="TRUE",
+                              created_at=datetime.now(UTC).isoformat())]
     groups = {
         "Suppliers": "Sysco|Costco|Restaurant Depot|Other",
         "Categories": "Meat and Poultry|Seafood|Vegetables|Dairy|Frozen Food|Dry Goods|Rice and Grains|Spices and Seasonings|Sauces and Condiments|Bread and Bakery|Beverages|Packaging|Cleaning Supplies|Other",

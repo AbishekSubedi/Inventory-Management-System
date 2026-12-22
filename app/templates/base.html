@@ -1,25 +1,73 @@
+{% from 'icons.html' import icon %}
+{% set me = request.state.user %}
+{% set current = request.url.path %}
+{% set area = '/inventory' if current in ['/categories','/units'] else '/counts' if current.startswith('/counts/') else current %}
+{% set role = me.role|replace('_',' ')|title %}
+{% set nav_groups = [('Workspace',['/','/inventory','/purchases','/counts','/waste','/reorder']),('Management',['/suppliers','/reports','/corrections','/audit'])] %}
+{% macro navigation() %}
+  {% for heading, links in nav_groups %}
+  <div class="nav-group">
+    <small>{{ heading }}</small>
+    {% for label, url, permission in nav if url in links and can(me,permission) %}
+    <a href="{{ url }}" {% if area==url %}aria-current="page"{% endif %}>{{ icon(url) }}{{ label }}</a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+{% endmacro %}
+{% macro avatar() %}<span class="avatar">{{ me.full_name[0]|upper }}</span>{% endmacro %}
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{ (path or 'dashboard')|title }} · {{ config.app_name }}</title>
-    <link rel="stylesheet" href="/static/css/layout.css" />
-  <link rel="stylesheet" href="/static/css/forms.css"><script defer src="/static/js/catalog.js"></script><script defer src="/static/js/operations.js"></script></head>
-  <body>
-    <aside>
-      <img class="brand-logo" src="/static/images/gaia-logo.png" alt="Gaia Masala &amp; Burger"><strong>{{ config.app_name }}</strong>
-      <nav aria-label="Main navigation">
-        {% set links = {'Dashboard':'/', 'Inventory':'/inventory','Purchases':'/purchases','Suppliers':'/suppliers','Settings':'/categories','Inventory Counts':'/counts','Waste Tracker':'/waste','Reorder List':'/reorder','Reports':'/reports'} %}
-        {% for label in nav %}{% if label in links %}<a href="{{ links[label] }}" {% if request.url.path == links[label] or (path == 'counts' and label == 'Inventory Counts') or (label=='Settings' and path=='units') %}aria-current="page"{% endif %}>{{ label }}</a>{% else %}<span aria-disabled="true">{{ label }}</span>{% endif %}{% endfor %}
-      </nav>
-    </aside>
-    <main>
-      <header>
-        {{ config.app_name }} <b>/</b> {{ settings.get('location_name',
-        config.location_name) }}
-      </header>
-      {% block content %}{% endblock %}
-    </main>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="csrf-token" content="{{ request.state.csrf }}">
+  <title>{{ (path or 'dashboard')|title }} · {{ config.app_name }}</title>
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/forms.css">
+  <link rel="stylesheet" href="/static/css/workspace.css">
+  <script defer src="/static/js/workspace.js"></script>
+  <script defer src="/static/js/catalog.js?v=2"></script>
+  <script defer src="/static/js/operations.js"></script>
+</head>
+<body>
+  <aside class="rail">
+    <a class="brand" href="/"><img src="/static/images/gaia-logo.png" alt="">Gaia Inventory</a>
+    <nav aria-label="Main navigation">{{ navigation() }}</nav>
+    <a href="#settings" class="settings-link" aria-haspopup="dialog" {% if current=='/users' %}aria-current="page"{% endif %}>{{ icon('settings') }}Settings</a>
+  </aside>
+  <main>
+    <header class="topbar">
+      <span>{{ icon('pin') }}{{ me.location }}</span>
+      {% if config.database_backend == 'memory' %}<small class="preview">Preview</small>{% endif %}
+      <a href="#settings" class="profile" aria-label="Open account settings" aria-haspopup="dialog">
+        {{ avatar() }}<span>{{ me.full_name }}<small>{{ role }}</small></span>{{ icon('next') }}
+      </a>
+    </header>
+    <div class="page">{% block content %}{% endblock %}</div>
+  </main>
+  <nav class="dock" aria-label="Quick navigation">
+    {% for label,url,permission in nav if url in ['/','/inventory','/purchases','/counts'] and can(me,permission) %}
+    <a href="{{ url }}" {% if area==url %}aria-current="page"{% endif %}>{{ icon(url) }}{{ {'/':'Home','/counts':'Counts'}.get(url,label) }}</a>
+    {% endfor %}
+    <button data-open="more-menu" aria-haspopup="dialog">{{ icon('more') }}More</button>
+  </nav>
+  <dialog id="more-menu" class="sheet" aria-labelledby="menu-heading">
+    <div class="sheet-title"><h2 id="menu-heading">Menu</h2><button data-close aria-label="Close menu">{{ icon('close') }}</button></div>
+    <nav aria-label="All pages">{{ navigation() }}</nav>
+    <a href="#settings" class="settings-link" aria-haspopup="dialog">{{ icon('settings') }}Settings</a>
+  </dialog>
+  <dialog id="settings" class="sheet" aria-labelledby="settings-heading">
+    <div class="sheet-title"><h2 id="settings-heading">Settings</h2><button data-close aria-label="Close settings">{{ icon('close') }}</button></div>
+    <div class="identity">{{ avatar() }}<div><strong>{{ me.full_name }}</strong><small>@{{ me.username }} · {{ role }}</small><small>{{ me.location }}</small></div></div>
+    {% if can(me,'users.manage') %}
+    <a class="option" href="/users">{{ icon('users') }}<span>User Management<small>Accounts, roles and access</small></span>{{ icon('next') }}</a>
+    {% endif %}
+    <a class="option" href="/password">{{ icon('lock') }}<span>Change password<small>Update your sign-in password</small></span>{{ icon('next') }}</a>
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf" value="{{ request.state.csrf }}">
+      <button class="option signout">{{ icon('logout') }}Sign out</button>
+    </form>
+  </dialog>
+</body>
 </html>

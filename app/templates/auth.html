@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ 'Change password' if change else 'Sign in' }} · Gaia Inventory</title>
+  <link rel="stylesheet" href="/static/css/forms.css">
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0; display:grid; place-items:center; min-height:100svh; padding:20px;
+          font:16px/1.5 system-ui,sans-serif; background:#f2f5f3; color:#183b2e}
+    main {width:min(100%,410px); padding:clamp(20px,5vw,38px); border-radius:18px;
+          background:white; box-shadow:0 12px 44px #143d2812; border:1px solid #dce7df}
+    img {width:78px; display:block; margin:auto}
+    h1 {font-size:1.65rem; color:#16472f; text-align:center; margin:12px 0 24px}
+    form {display:grid; gap:16px}
+    input,button {padding:12px; border-radius:8px}
+    button {background:#175135; font-weight:600}
+    .toggle {display:flex; align-items:center; gap:6px; font-weight:400}
+    .toggle input {width:auto; accent-color:#175135}
+    [role=alert] {color:#912918}
+  </style>
+  <script defer src="/static/js/auth.js"></script>
+</head>
+<body><main>
+  <img src="/static/images/gaia-logo.png" alt="Gaia Masala &amp; Burger">
+  <h1>{{ 'Change password' if change else 'Gaia Inventory' }}</h1>
+  {% if change and request.state.user.must_change_password == 'FALSE' %}<p><a href="/#settings">‹ Back to Settings</a></p>{% endif %}
+  {% if message %}<p role="alert">{{ message }}</p>{% endif %}
+  <form method="post" action="{{ '/password' if change else '/login' }}">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf }}">
+    {% if change %}
+    <label>Current password<input required type="password" name="current" autocomplete="current-password"></label>
+    <label>New password<input required type="password" name="password" minlength="15" maxlength="256" autocomplete="new-password"></label>
+    <small>Use 15–256 characters with at least six distinct characters. Changing your password signs you out everywhere.</small>
+    <label>Confirm password<input required type="password" name="confirmation" autocomplete="new-password"></label>
+    {% else %}
+    <label>Username<input required name="username" autocomplete="username" autocapitalize="none" maxlength="64"></label>
+    <label>Password<input required type="password" name="password" autocomplete="current-password"></label>
+    {% endif %}
+    <label class="toggle"><input type="checkbox" id="show-password">Show password</label>
+    <button>{{ 'Change password' if change else 'Sign In' }}</button>
+  </form>
+  {% if change %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ request.state.csrf }}"><button>Sign out</button></form>{% endif %}
+</main></body>
+</html>

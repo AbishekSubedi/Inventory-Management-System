@@ -1,0 +1,17 @@
+.user-heading,.account-buttons,.confirm-account {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.user-heading {justify-content:space-between;margin-top:28px}
+.user-heading h1,#account-title {margin:0;color:#184b32}
+#accounts td:last-child,#accounts th:last-child {position:sticky;right:0;background:white;border-left:1px solid #ddd;white-space:normal;min-width:164px}
+#accounts button,#cancel-account {background:#eef4ee;color:#214d31;margin:2px;padding:5px 8px}
+#accounts button:hover,#cancel-account:hover {background:#dceadb}
+.account-state {background:#eee;color:#555;padding:3px 9px;border-radius:14px}
+.account-state.active {color:#205532;background:#e1f2e2}
+#account-dialog {width:min(460px,95vw);border:0;border-radius:16px;padding:24px;color:#20352b}
+#account-dialog::backdrop {background:#11261db3}
+#account-form fieldset {min-width:0}
+#account-form fieldset label {margin-bottom:10px}
+.confirm-account input {width:auto;accent-color:#316b38}
+.account-buttons {justify-content:flex-end}
+#account-error {color:#9d2820}
+#account-notice:not(:empty) {background:#e1f2e2;padding:12px}
+@media(max-width:700px){#accounts td:last-child,#accounts th:last-child {position:static}}
