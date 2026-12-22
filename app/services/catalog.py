@@ -4,6 +4,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from uuid import uuid4
 
 from app.schemas.database import HEADERS
+from app.services.balances import adjusted, ADJUSTMENTS, REQUESTS, effective
+from app.services.activity import commit, event, tracking
 
 
 class Invalid(ValueError):
@@ -37,7 +39,7 @@ def areas(data):
     return json.loads(record(data, "Settings", "storage_areas")["setting_value"])
 
 
-def save_catalog(repo, table, model, key=None):
+def save_catalog(repo, actor, table, model, key=None):
     with repo.lock:
         data = repo.read("Items", "Categories", "Suppliers", "Units", "Settings")
         key_field, label = HEADERS[table][:2]
@@ -65,28 +67,33 @@ def save_catalog(repo, table, model, key=None):
             fields.update(created_at=old.get("created_at", now), updated_at=now,
                           latest_unit_cost=old.get("latest_unit_cost", ""))
         row = {**fields, key_field: key or str(uuid4()), "active": "TRUE"}
-        repo.save({table: [row]})
+        name = {"Items":"item", "Categories":"category", "Suppliers":"supplier", "Units":"unit"}[table]
+        action = name + ("_updated" if old else "_created")
+        commit(repo, {table: [row]}, event(actor, action, table, row[key_field], old, row))
         return row
 
 
-def archive(repo, table, key):
+def archive(repo, actor, table, key, restore=False):
     with repo.lock:
         row = record(repo.read(table), table, key)
-        row["active"] = "FALSE"
+        if active(row) == restore:
+            return
+        old = row.copy()
+        row["active"] = "TRUE" if restore else "FALSE"
         if table == "Items":
             row["updated_at"] = timestamp()
-        repo.save({table: [row]})
+        commit(repo, {table: [row]}, event(actor, "record_reactivated" if restore else "record_archived", table, key, old, row))
 
 
-def purchase(repo, invoice):
+def purchase(repo, actor, invoice):
     with repo.lock:
-        data = repo.read("Items", "Suppliers", "Units", "Purchases")
-        prior = [r for r in data["Purchases"] if r["purchase_id"].startswith(f"{invoice.submission_id}/")]
+        data = repo.read("Items", "Suppliers", "Units", "Purchases", REQUESTS, ADJUSTMENTS)
+        prior = [r.copy() for r in data["Purchases"] if r["purchase_id"].startswith(f"{invoice.submission_id}/")]
         rows = []
         changed = {}
         now = timestamp()
         newest = {}
-        for r in data["Purchases"]:
+        for r in effective(data)["Purchases"]:
             if not r["base_unit_cost"]:
                 continue
             newest[r["item_id"]] = max(newest.get(r["item_id"], ""), r["purchase_date"])
@@ -111,6 +118,7 @@ def purchase(repo, invoice):
                    "invoice_number": invoice.invoice_number, "supplier_id": invoice.supplier_id,
                    "purchase_date": invoice.purchase_date.isoformat(), "base_quantity": str(base) if base is not None else "",
                    "base_unit_cost": str(cost) if cost is not None else "", "created_at": now}
+            row.update(**tracking(actor, now), unit_snapshot=unit["abbreviation"])
             rows.append(row)
             if prior:
                 continue
@@ -121,11 +129,13 @@ def purchase(repo, invoice):
                 changed[line.item_id] = {**item, "latest_unit_cost": str(cost), "updated_at": now}
         if prior:
             def signature(records):
-                return {r["purchase_id"]: {k: v for k, v in r.items() if k != "created_at"} for r in records}
+                return {r["purchase_id"]: {k: v for k, v in r.items() if k not in ("created_at", "updated_at", "unit_snapshot")} for r in records}
             if signature(prior) != signature(rows):
                 raise Invalid("This submission was already used for a different invoice.")
             return {"saved_lines": len(rows)}
-        repo.save({"Purchases": rows, "Items": list(changed.values())})
+        events = [event(actor, "purchase_submitted", "Purchases", r["purchase_id"],
+                        after=r, request_id=str(invoice.submission_id)) for r in rows]
+        commit(repo, {"Purchases": rows, "Items": list(changed.values())}, *events)
         return {"saved_lines": len(rows)}
 
 
@@ -136,7 +146,7 @@ def inventory_rows(data):
               if latest and r["session_id"] == latest["session_id"]}
     result = []
     for item in data["Items"]:
-        qty = counts.get(item["item_id"], "")
+        qty = adjusted(data, latest, item["item_id"], counts.get(item["item_id"], ""))
         status = "Not counted"
         if qty != "" and item["par_level"] == "":
             status = "Par not set"

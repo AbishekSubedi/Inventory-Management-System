@@ -2,26 +2,67 @@
 {% block content %}
 {% set refs={'category_id':('Categories','category_name'), 'unit_id':('Units','abbreviation'), 'preferred_supplier_id':('Suppliers','supplier_name')} %}
 {% set labels={'category_id':'Category','unit_id':'Base unit','preferred_supplier_id':'Preferred supplier'} %}
-<h1>{{ path|title }}</h1>
-{% if path in ['categories','units'] %}<p><a href="/categories">Categories</a> · <a href="/units">Units</a></p>{% endif %}
-{% if path=='inventory' %}<p>Latest completed physical count · {{ latest.count_date if latest else 'No completed count' }}</p>{% endif %}
-<section><h2 id="editor-title">Add {{ {'Items':'item','Categories':'category','Units':'unit','Suppliers':'supplier'}[table] }}</h2>
+{% set editable=can(request.state.user, manage) %}
+{% set noun={'Items':'item','Categories':'category','Units':'unit','Suppliers':'supplier'}[table] %}
+<div class="title-row">
+  <h1>{{ 'Suppliers' if path=='suppliers' else 'Inventory' }}</h1>
+  {% if editable %}<button data-open="edit-record" aria-haspopup="dialog">{{ icon('plus') }}Add {{ noun }}</button>{% endif %}
+</div>
+{% if path!='suppliers' and (can(request.state.user,'categories.manage') or can(request.state.user,'units.manage')) %}
+<nav class="tabs" aria-label="Inventory">
+  {% for label, slug, grant in [('Items','inventory','inventory.view'),('Categories','categories','categories.manage'),('Units','units','units.manage')] if can(request.state.user,grant) %}
+  <a href="/{{ slug }}" {% if path==slug %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% if path=='inventory' %}
+<details class="stock-help"><summary>{{ 'Last count · ' ~ latest.count_date if latest else 'No completed count' }} · How stock is calculated</summary>
+<p>Adjusted count includes manual changes. Estimated stock adds deliveries and subtracts waste after the count date. It excludes unrecorded usage. Missing conversions leave the estimate blank.</p></details>
+{% endif %}
+{% if editable %}
+<dialog id="edit-record" class="sheet" aria-labelledby="editor-title">
+<div class="sheet-title"><h2 id="editor-title">Add {{ noun }}</h2><button data-close aria-label="Close editor">{{ icon('close') }}</button></div>
 <form id="editor" data-path="{{ path }}"><div class="fields">
 {% for f in fields %}<label>{{ labels.get(f,f|replace('_',' ')|title) }}
 {% if f in refs %}{% set t,label=refs[f] %}<select required name="{{ f }}"><option value="">Select…</option>{% for id,r in lookup[t].items() %}<option value="{{ id }}" {% if not active(r) %}disabled{% endif %}>{{ r[label] }}{{ ' (archived)' if not active(r) }}</option>{% endfor %}</select>
 {% elif f=='storage_area' %}<select name="{{ f }}" required>{% for a in areas %}<option>{{ a }}</option>{% endfor %}</select>
 {% else %}<input name="{{ f }}" {% if f=='par_level' %}placeholder="Optional" type="number" min="0" step="any"{% elif f=='email' %}type="email"{% endif %} {% if f.endswith('_name') and f!='contact_name' or f=='abbreviation' %}required{% endif %}>{% endif %}</label>{% endfor %}
-</div><button>Save</button> <button type="reset">Clear</button></form></section>
-<section><h2>{{ table }}</h2><div class="fields"><label>Search by name<input id="search" type="search"></label>
+</div><p id="editor-message" role="alert"></p><div class="editor-actions"><button type="button" class="secondary" data-close>Cancel</button><button>Save {{ noun }}</button></div></form></dialog>
+{% else %}<p>Read-only · Search and filter records below.</p>{% endif %}
+{% if path=='inventory' and can(request.state.user, 'suppliers.view') and not can(request.state.user, 'suppliers.catalog') %}
+<details><summary>Supplier contacts</summary>
+{% for supplier in data.Suppliers if active(supplier) %}
+<p><strong>{{ supplier.supplier_name }}</strong> {{ supplier.contact_name }} {{ supplier.phone }} {{ supplier.email }}</p>
+{% endfor %}</details>
+{% endif %}
+<section class="catalog-panel" aria-label="{{ table }}">
+<div class="tools"><input id="search" type="search" aria-label="Search {{ table|lower }}" placeholder="Search {{ table|lower }}…">
+<button type="button" id="filter-toggle" class="secondary" aria-controls="catalog-filters" aria-expanded="false">{{ icon('settings') }}<span>Filters</span></button></div>
+{% set columns=['item_name','preferred_supplier_id','par_level','quantity','estimated_stock','latest_unit_cost','status'] if path=='inventory' else fields %}
+{% set headings={'item_name':'Item','preferred_supplier_id':'Supplier','par_level':'Par','quantity':'Adjusted count','estimated_stock':'Estimated stock','latest_unit_cost':'Unit cost'} %}
+<div class="fields" id="catalog-filters" hidden>
+<label>Sort by<select id="catalog-sort"><option value="">Original order</option>
+{% for f in columns %}{% set label=headings.get(f,f|replace('_',' ')|title) %}
+<option value="{{ loop.index }}">{{ label }} ↑</option><option value="-{{ loop.index }}">{{ label }} ↓</option>
+{% endfor %}</select></label>
 <label>Records<select data-filter="active"><option value="TRUE">Active</option><option value="FALSE">Archived</option><option value="">All</option></select></label>
 {% if path=='inventory' %}{% for field in ['category_id','preferred_supplier_id','storage_area','status'] %}<label>{{ labels.get(field,field|replace('_',' ')|title) }}<select data-filter="{{ field }}"><option value="">All</option>
 {% if field in refs %}{% set t,l=refs[field] %}{% for id,r in lookup[t].items() %}<option value="{{ id }}">{{ r[l] }}</option>{% endfor %}
 {% else %}{% for v in (areas if field=='storage_area' else ['Not counted','Par not set','Above par','At par','Below par']) %}<option>{{ v }}</option>{% endfor %}{% endif %}</select></label>{% endfor %}{% endif %}</div>
-<div class="scroll"><table id="records"><thead><tr>{% set columns=fields+(['quantity','latest_unit_cost','status'] if path=='inventory' else []) %}
-{% for f in columns %}<th><button type="button" class="sort">{{ labels.get(f, 'Last counted' if f=='quantity' else f|replace('_',' ')|title) }}</button></th>{% endfor %}{% if path=='suppliers' %}<th>Purchase spending</th>{% endif %}<th>Actions</th></tr></thead><tbody>
+<div class="scroll"><table id="records"><thead><tr>
+{% for f in columns %}<th><button type="button" class="sort">{{ headings.get(f,f|replace('_',' ')|title) }}</button></th>{% endfor %}
+{% if path=='suppliers' %}<th>Purchase spending</th>{% endif %}{% if editable %}<th>Actions</th>{% endif %}</tr></thead><tbody>
 {% for r in rows %}<tr data-row="{{ r|tojson|forceescape }}" data-key="{{ r[key] }}">
-{% for f in columns %}<td {% if f=='status' %}class="stock {{ r.status|lower|replace(' ','-') }}"{% endif %}>{{ lookup[refs[f][0]][r[f]][refs[f][1]] if f in refs else r[f] or '—' }}</td>{% endfor %}
-{% if path=='suppliers' %}<td><a href="/purchases?supplier={{ r[key] }}">{{ settings.currency }} {{ '%.2f'|format(totals.get(r[key],0)) }}</a></td>{% endif %}
-<td>{% if active(r) %}<button type="button" class="edit">Edit</button> <button type="button" class="archive">Archive</button>{% else %}Archived{% endif %}</td></tr>{% endfor %}
+{% for f in columns %}
+{% set value = lookup[refs[f][0]][r[f]][refs[f][1]] if f in refs else r[f] or '—' %}
+<td data-label="{{ headings.get(f,f|replace('_',' ')|title) }}" data-value="{{ value }}">
+{% if f=='status' %}<span class="stock {{ r.status|lower|replace(' ','-') }}">{{ value }}</span>
+{% elif f=='item_name' %}{{ value }}<small>{{ lookup.Categories[r.category_id].category_name }} · {{ lookup.Units[r.unit_id].abbreviation }}</small>
+{% elif f=='preferred_supplier_id' %}{{ value }}<small>{{ r.storage_area }}</small>
+{% elif f=='latest_unit_cost' and value!='—' %}{{ '$' if settings.currency=='USD' else settings.currency ~ ' ' }}{{ value }}
+{% else %}{{ value }}{% endif %}</td>
+{% endfor %}
+{% if path=='suppliers' %}<td data-label="Purchase spending"><a href="/purchases?supplier={{ r[key] }}">{{ settings.currency }} {{ '%.2f'|format(totals.get(r[key],0)) }}</a></td>{% endif %}
+{% if editable %}<td class="row-actions">{% if active(r) %}<button type="button" class="edit">Edit</button> <button type="button" class="archive">Archive</button>{% else %}<button type="button" class="reactivate">Reactivate</button>{% endif %}</td>{% endif %}</tr>{% endfor %}
 </tbody></table></div><p id="empty" hidden>No matching records.</p></section><p role="status" id="message"></p>
 {% endblock %}

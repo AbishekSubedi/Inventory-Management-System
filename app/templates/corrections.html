@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<script defer src="/static/js/corrections.js"></script>
+<h1>Correction Requests</h1>
+<p>Original transactions stay on file. Approved quantities appear in history and reports.</p>
+<section>
+<h2>Correct a posted quantity</h2>
+{% if options %}
+<form method="post" data-endpoint="/api/corrections">
+<label>Original transaction<select name="entity_id" required><option value="">Choose a purchase, count line or waste record</option>
+{% for kind,key,title in options %}<option data-kind="{{ kind }}" value="{{ key }}" {% if selected == (kind,key) %}selected{% endif %}>{{ title }}</option>{% endfor %}
+</select></label>
+<div class="fields"><label>Correct final quantity in the unit shown<input name="quantity" type="number" min="0" step="any" required></label>
+<label>Reason<input name="reason" maxlength="200" required></label></div>
+<p>Enter the replacement quantity, or zero to reverse the line. Purchase totals scale at the original unit price.</p>
+<button>Submit correction</button><p role="alert"></p>
+</form>
+{% else %}<p>There are no posted transactions yet.</p>{% endif %}
+</section>
+<section><details><summary>Request a new item{% if can(actor, 'configuration.request') %} or configuration change{% endif %}</summary>
+<form method="post" data-endpoint="/api/corrections"><div class="fields">
+<label>Request type<select name="entity_type"><option>New item</option>{% if can(actor, 'configuration.request') %}<option>Configuration</option>{% endif %}</select></label>
+<label>Requested change<input name="details" maxlength="200" required></label>
+<label>Reason<input name="reason" maxlength="200" required></label></div>
+<button>Submit request</button><p role="alert"></p></form></details></section>
+{% if can(actor, 'inventory.adjust') %}
+<section><details><summary>Manual stock adjustment</summary>
+<p>Enter a signed change to the latest count. A new physical count replaces this adjustment.</p>
+<form method="post" data-endpoint="/api/adjustments"><div class="fields">
+<label>Item<select name="item_id" required><option value="">Choose item</option>
+{% for i in items.values()|sort(attribute='item_name') if active(i) %}<option value="{{ i.item_id }}">{{ i.item_name }} · {{ units[i.unit_id] }}</option>{% endfor %}</select></label>
+<label>Change in base units<input type="number" step="any" name="quantity" placeholder="e.g. -2 or 3" required></label>
+<label>Reason<input name="reason" required maxlength="200"></label></div>
+<button>Record adjustment</button><p role="alert"></p></form></details></section>
+{% endif %}
+<h2>{{ 'All requests' if can(actor,'operations.review') else 'My requests' }}</h2>
+{% for r in history %}
+<section><h2>{{ r.status }} · {{ r.change.item or r.entity_type }}</h2>
+<p>{{ r.entity_type|replace('_',' ') }} · {{ names.get(r.requested_by,'Unknown') }} · {{ r.requested_at[:10] }}</p>
+{% if r.change.details %}<strong>{{ r.change.details }}</strong>
+{% else %}<p>{{ r.change.context }}</p><strong>{{ r.change.previous }} → {{ r.change.quantity }} {{ r.change.unit }}</strong>{% endif %}
+<p>{{ r.reason }}</p>
+<details><summary>References</summary><p style="overflow-wrap:anywhere">Request {{ r.request_id }}<br>Original {{ r.entity_id or '—' }}</p></details>
+{% if r.status == 'Pending' and can(actor,'corrections.approve') %}
+{% if r.change.details %}<p>Approval records the decision. Apply the catalog change separately.</p>{% endif %}
+<form method="post" data-endpoint="/api/corrections/{{ r.request_id }}/review">
+<div class="fields"><label>Resolution notes<input name="resolution_notes" required maxlength="200"></label></div>
+<button value="Approved">Approve</button> <button class="archive" value="Rejected">Reject</button><p role="alert"></p>
+</form>{% elif r.reviewed_by %}<p>{{ names.get(r.reviewed_by,'Unknown') }} · {{ r.reviewed_at[:10] }} · {{ r.resolution_notes }}</p>{% endif %}
+</section>
+{% else %}<p>No requests yet.</p>{% endfor %}
+{% if can(actor,'inventory.adjust') %}
+<section><h2>Adjustment history</h2><div class="scroll"><table><tr><th>Date</th><th>Item</th><th>Change</th><th>Reason</th><th>Administrator</th><th>Request</th></tr>
+{% for a in adjustments %}<tr><td>{{ a.adjustment_date }}</td><td>{{ items[a.item_id].item_name }}</td><td>{{ a.adjustment_quantity }} {{ a.unit }}</td><td>{{ a.reason }}</td><td>{{ names.get(a.created_by,'Unknown') }}</td><td>{{ a.reference_id or 'Manual' }}</td></tr>{% else %}<tr><td colspan="6">No adjustments yet.</td></tr>{% endfor %}
+</table></div></section>{% endif %}
+{% endblock %}

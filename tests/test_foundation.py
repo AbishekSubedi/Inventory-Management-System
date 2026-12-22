@@ -1,7 +1,7 @@
 from unittest.mock import Mock
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import signed_client
 from requests import Timeout
 
 from app.config import Config
@@ -27,7 +27,7 @@ def test_memory_isolated_reads_and_atomic_validation():
 
 
 def test_routes():
-    client = TestClient(create_app(Config()), base_url="http://localhost")
+    client = signed_client(create_app(Config()))
     page = client.get("/")
     assert page.status_code == 200
     assert "Longmont" in page.text and "No completed physical count" in page.text
@@ -94,5 +94,5 @@ def test_initialize_blank_book():
     initialize(repo)
     requests = repo.book.batch_update.call_args.args[0]["requests"]
     assert [r["addSheet"]["properties"]["title"] for r in requests if "addSheet" in r] == list(HEADERS)
-    assert sum("updateCells" in r for r in requests) == 9
-    assert len(repo.book.values_batch_update.call_args.args[0]["data"]) == 36
+    assert sum("updateCells" in r for r in requests) == len(HEADERS)
+    assert len(repo.book.values_batch_update.call_args.args[0]["data"]) == 37

@@ -1,7 +1,7 @@
 from copy import deepcopy
 from threading import RLock
 
-from app.repositories.base import Tables, validate
+from app.repositories.base import Tables, ensure_append_only, validate
 from app.schemas.database import HEADERS, defaults
 
 
@@ -17,6 +17,8 @@ class MemoryRepository:
     def save(self, changes: Tables):
         validate(changes)
         with self.lock:
+            for table, rows in changes.items():
+                ensure_append_only(table, rows, {row[HEADERS[table][0]] for row in self.data[table]})
             for table, rows in changes.items():
                 key = HEADERS[table][0]
                 indexed = {row[key]: row for row in self.data[table]}

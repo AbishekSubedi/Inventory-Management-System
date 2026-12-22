@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/css/users.css">
+<script defer src="/static/js/users.js"></script>
+<a class="back" href="#settings">‹ Settings</a>
+<div class="user-heading"><h1>User Management</h1><button id="new-account">+ Create account</button></div>
+<p id="account-notice" role="status"></p>
+<section>
+  <div class="fields">
+    <label>Search accounts<input type="search" id="account-search" placeholder="Name, username or email"></label>
+    <label>Role<select id="role-filter"><option value="">All roles</option>
+      {% for role in roles %}<option value="{{ role }}">{{ role|replace('_',' ')|title }}</option>{% endfor %}
+    </select></label>
+    <label>Status<select id="status-filter"><option value="">All statuses</option>
+      <option value="TRUE">Active</option><option value="FALSE">Inactive</option>
+    </select></label>
+  </div>
+  <p id="result-count" aria-live="polite"></p>
+  <div class="scroll"><table id="accounts">
+    <thead><tr><th>Full name</th><th>Username</th><th>Email</th><th>Role</th><th>Location</th>
+      <th>Status</th><th>Last login</th><th>Created</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for u in accounts %}
+      {% set self_account = actor.user_id == u.user_id %}
+      {% set active = u.is_active == 'TRUE' %}
+      <tr data-account="{{ u|tojson|forceescape }}">
+        <td><strong>{{ u.full_name }}</strong>{{ ' (you)' if self_account }}</td>
+        <td>{{ u.username }}</td><td>{{ u.email or '—' }}</td><td>{{ u.role|replace('_',' ')|title }}</td>
+        <td>{{ actor.location }}</td>
+        <td><span class="account-state {{ 'active' if active }}">{{ 'Active' if active else 'Inactive' }}</span>
+          {% if u.must_change_password == 'TRUE' %}<br><small>Password change required</small>{% endif %}</td>
+        <td>{{ u.last_login or 'Never' }}</td><td>{{ u.created_at }}</td>
+        <td><button data-action="edit">Edit</button>
+          <button data-action="status">{{ 'Deactivate' if active else 'Activate' }}</button>
+          {% if not self_account %}<button data-action="reset">Reset password</button>{% endif %}
+          <button data-action="revoke">Revoke sessions</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<dialog id="account-dialog" aria-labelledby="account-title">
+  <form id="account-form" method="dialog">
+    <h2 id="account-title"></h2>
+    <p id="account-hint"></p>
+    <fieldset id="profile-fields">
+      <label>Full name<input name="full_name" maxlength="150" required></label>
+      <label>Username<input name="username" maxlength="64" required autocomplete="off"></label>
+      <label>Email (optional)<input name="email" type="email" maxlength="254"></label>
+      <label>Role<select name="role">{% for role in roles|reverse %}
+        <option value="{{ role }}">{{ role|replace('_',' ')|title }}</option>
+      {% endfor %}</select></label>
+      <small>Location · {{ actor.location }}</small>
+    </fieldset>
+    <fieldset id="password-fields">
+      <label>Temporary password<input name="password" type="password" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+      <label>Confirm password<input name="confirmation" type="password" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+      <small>Use 15–256 characters with at least six distinct characters. Share privately. The user must change it at sign-in.</small>
+    </fieldset>
+    <label class="confirm-account"><input type="checkbox" required> I confirm this account change.</label>
+    <p role="alert" id="account-error"></p>
+    <div class="account-buttons"><button type="button" id="cancel-account">Cancel</button><button id="save-account">Save</button></div>
+  </form>
+</dialog>
+{% endblock %}

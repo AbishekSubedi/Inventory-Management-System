@@ -8,7 +8,7 @@ from app.schemas.catalog import Input, Name, Quantity
 class StartCount(Input):
     submission_id: UUID
     count_date: date
-    counted_by: Name
+    counted_by: Name | None = None
     notes: str = ""
 
 
@@ -32,5 +32,5 @@ class WasteEntry(Input):
     item_id: Name
     quantity: Quantity
     reason: Reason
-    recorded_by: Name
+    recorded_by: Name | None = None
     notes: str = ""
